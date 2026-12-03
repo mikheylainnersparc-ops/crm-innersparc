@@ -1,0 +1,8 @@
+/* ADMIN-ONLY FEATURES: sidebar sections, team table, directory tables */
+/* ---------- Admin ---------- */
+.nav-sec { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 16px 14px 6px; }
+body.nav-collapsed .nav-sec { font-size: 0; padding: 8px 0; border-top: 1px solid var(--line); margin: 8px 10px 0; }
+.tbl tr[data-action] { cursor: pointer; } .tbl tr[data-action]:hover td { background: var(--hover); }
+.as-bar .select { width: auto; flex: none; }
+.nav-link .nl-text { white-space: normal; line-height: 1.2; }
+

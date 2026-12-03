@@ -1,0 +1,19 @@
+/* ==========================================================
+   DEMO ONLY · sample organization data for admins (other agents' leads, directory, reports)
+   ========================================================== */
+'use strict';
+
+function seedAdmin() {
+  const now = Date.now(), at = d => new Date(now - d * DAY).toISOString(), fu = o => (o === null ? '' : iso(new Date(now + o * DAY)));
+  const names = ['Lorenzo Villanueva', 'Maria Cecilia Tan', 'Jose Ramirez', 'Katrina Bello', 'Antonio Reyes', 'Diane Cortez', 'Harold Mendez', 'Sofia Lim', 'Gerald Uy', 'Patricia Go', 'Allan Dizon', 'Beth Navarro', 'Cesar Ortiz', 'Dolly Aguilar', 'Edgar Soriano', 'Fatima Lopez', 'Glenn Yap', 'Hannah Co', 'Ian Bautista', 'Jasmine Cruz', 'Kenneth Ong', 'Lea Santos', 'Marvin Dela Rosa', 'Nora Quiambao'];
+  const agents = ['Erwin Baguioan', 'Leniza Pasion', 'Sheila Mae Fajutagana', 'Joane Barceta', 'Romeo Cobreta'];
+  const stages = ['Inquiry Stage', 'Qualifying Stage', 'Presentation Stage', 'Site Tour', 'Closed Sales', 'Inquiry Stage', 'Qualifying Stage', 'Closed Lost'];
+  const orgLeads = names.map((name, i) => ({ id: 'O' + (700 + i), name, email: name.toLowerCase().replace(/[^a-z]/g, '') + '@example.com', phone: '0918' + String(1000000 + i * 91733).slice(0, 7), temperature: TEMPS[i % 3], stage: stages[i % stages.length], budget: 2000000 + (i % 7) * 450000, source: SOURCES[i % 4], project: PROJECTS[i % 5], agent: agents[i % agents.length], createdAt: at(2 + i * 1.6), lastActivityAt: at((i % 6) * 1.2), followUpDate: i % 4 === 0 ? fu(-(i % 3)) : i % 3 === 0 ? fu(i % 5) : '', notes: '', awaitingReply: i % 7 === 0, activities: [{ id: 'AO' + i, type: 'System', text: 'Lead created', at: at(2 + i * 1.6) }] }));
+  const ag = (n, role, team, st, c) => ({ id: uid('AG'), name: n, role, team, email: n.toLowerCase().replace(/[^a-z]/g, '.').replace(/\.+/g, '.') + '@example.com', phone: '09' + String(Math.abs([...n].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)) % 1e9).padStart(9, '0'), status: st, cohort: c });
+  return {
+    orgLeads,
+    agentsDir: [ag('Erwin Baguioan', 'Vice President / Sales Manager', 'Blazing SPARCS - Inhouse', 'Active', 'Old'), ag('Gabriel Libacao Jr.', 'President', 'Blazing SPARCS - Inhouse', 'Active', 'Old'), ag('Sarah Jean Lopez', 'Sales Supervisor', 'Blazing SPARCS - Inhouse', 'Active', 'Old'), ag('Nelyn Ortega', 'Sales Supervisor', 'Blazing SPARCS - Inhouse', 'Inactive', 'Old'), ag('Leniza Pasion', 'Sales Agent', 'Blazing SPARCS - Inhouse', 'Active', 'Old'), ag('Mikheyla Mago', 'Sales Agent', 'Blazing SPARCS - Inhouse', 'Active', 'New'), ag('Romeo Cobreta', 'IT/Multimedia Staff', 'Blazing SPARCS - Inhouse', 'Active', 'Old'), ag('Joane Barceta', 'Sales Agent', 'Blazing SPARCS - Inhouse/PPF', 'Active', 'New'), ag('Sheila Mae Fajutagana', 'Sales Agent', 'Feisty Heroine', 'Inactive', 'New')],
+    admins: [{ id: 'AD1', name: 'Bea Sarong', username: 'bea', email: 'admin@example.com', phone: '', role: 'Admin', status: 'active' }, { id: 'AD2', name: 'Kurt Adrian Arevalo', username: 'Kurt_Admin', email: 'kurt@example.com', phone: '', role: 'Admin', status: 'active' }, { id: 'AD3', name: 'Mark Reniel Pormento', username: 'Mark_R', email: 'mark@example.com', phone: '09170000001', role: 'Admin', status: 'active' }, { id: 'AD4', name: 'Charlene Dellosa', username: 'charlene', email: 'charlene@example.com', phone: '', role: 'Admin', status: 'active' }],
+    reports: [{ id: 'R1795157794020', reporter: 'Kyle Rayla Bautista', workspace: 'Post', issue: 'Schedule not working', priority: 'Medium', status: 'New', at: at(13), details: 'Scheduled posts do not go out at the chosen time.', note: '' }, { id: 'R1795157106475', reporter: 'Kyle Rayla Bautista', workspace: 'Leads', issue: 'Layout or display issue', priority: 'Low', status: 'New', at: at(13), details: 'The table is cut off on my laptop.', note: '' }]
+  };
+}
