@@ -32,6 +32,27 @@ Object.assign(DEMO_OPS, {
     c.messages.push(m); store.write(d); return m;
   },
   loadEmailReplies() { return demoDb().replies; },
+  // Data Browser / Archive: every list in the demo database shown as a table.
+  loadDataTables({ query }) {
+    const d = demoDb(), days = Number(query && query.days) || 0;
+    return Object.keys(d).filter(k => Array.isArray(d[k]) && d[k].length && typeof d[k][0] === 'object').map(name => {
+      const rows = d[name], dc = ['createdAt', 'at', 'lastActivityAt', 'date'].find(c => c in rows[0]);
+      const cut = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+      return { name, rows: rows.length, dated: !!dc, old: days && dc ? rows.filter(r => String(r[dc] || '') >= '2000' && String(r[dc]) < cut).length : null };
+    });
+  },
+  loadData({ query }) {
+    const d = demoDb(), q = query || {}, rows0 = d[q.table];
+    if (!Array.isArray(rows0)) throw new Error('Unknown table.');
+    const cols = [...new Set(rows0.flatMap(r => Object.keys(r)))].filter(c => !/pin|password|token/i.test(c) && typeof rows0[0][c] !== 'object');
+    const days = Number(q.days) || 0, dc = ['createdAt', 'at', 'lastActivityAt', 'date'].find(c => cols.includes(c)), cut = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    let rows = rows0;
+    if (days) rows = dc ? rows.filter(r => String(r[dc] || '') >= '2000' && String(r[dc]) < cut) : [];
+    const t = String(q.q || '').toLowerCase();
+    if (t) rows = rows.filter(r => (q.col ? [q.col] : cols).some(c => String(r[c] ?? '').toLowerCase().includes(t)));
+    const page = Number(q.page) || 0;
+    return { table: q.table, columns: cols, page, pageSize: 50, total: rows.length, rows: rows.slice(page * 50, page * 50 + 50).map(r => Object.fromEntries(cols.map(c => [c, r[c]]))) };
+  },
   loadSparky() { return typeof SPARKY !== 'undefined' ? SPARKY : []; },
   loadWorkspace() {
     const d = demoDb(), me = demoMe(d);

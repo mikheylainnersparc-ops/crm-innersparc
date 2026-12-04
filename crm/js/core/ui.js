@@ -93,7 +93,7 @@ function confirmDialog({ title, message, confirm = 'Confirm', danger = false }) 
 const pageHead = (title, sub, actions = '') => `<div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div><div class="head-actions">${actions}</div></div>`;
 
 function openModal(title, bodyHTML, submitLabel, onSubmit) {
-  const m = $('#modal');
+  const m = $('#modal'); delete m.dataset.wide;
   m.innerHTML = `<form novalidate><div class="modal-head"><h2 id="modalTitle">${esc(title)}</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" data-ic="x" data-s="18"></button></div>
     <div class="modal-body">${bodyHTML}</div>
     <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Cancel</button>${submitLabel ? `<button class="btn primary" type="submit">${esc(submitLabel)}</button>` : ''}</div></form>`;

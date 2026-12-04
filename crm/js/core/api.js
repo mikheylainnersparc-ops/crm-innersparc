@@ -35,6 +35,9 @@ const api = {
   saveEmail: e => call('saveEmail', { id: e.id, body: e }),
   deleteEmail: id => call('deleteEmail', { id }),
   loadReplies: () => call('loadEmailReplies'),
+  loadSparky: () => call('loadSparky'),
+  loadDataTables: days => call('loadDataTables', { query: days ? { days } : {} }),
+  loadData: p => call('loadData', { query: Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== '')) }),
   // Profile
   saveProfile: p => call('saveProfile', { body: p }),
   changePassword: (current, next) => call('changePassword', { body: { current, next } }),

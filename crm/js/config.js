@@ -41,6 +41,8 @@ window.CRM_CONFIG = {
     saveEmail:          ['PUT',    '/emails/:id'],               // send, draft or edit
     deleteEmail:        ['DELETE', '/emails/:id'],
     loadEmailReplies:   ['GET',    '/emails/replies'],
+    loadDataTables:     ['GET',    '/admin/data/tables'],         // query: { days? }  (admin only, read-only)
+    loadData:           ['GET',    '/admin/data'],                // query: { table, page, q, col, days? }
     loadSparky:         ['GET',    '/sparky'],                     // help answers for the Sparky chat
     saveReport:         ['PUT',    '/support-reports/:id'],
     // Profile (agents and admins)
