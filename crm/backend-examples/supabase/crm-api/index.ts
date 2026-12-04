@@ -3,6 +3,8 @@
 // and the function reads and writes with the service-role key (which stays on the server).
 // Routes match js/config.js > endpoints, so the front end only needs mode:'rest' and the base URL.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { listTables, queryData } from './data.ts';
+import { previewArchive, storageStats, transferChunk } from './storage.ts';
 import { AS_STEPS, day, fixStage, fromCase, fromLead, fromTask, isTrue, norm, num, same, signToken, toActivity, toAdmin, toAgentDir, toCampaign, toCase, toLead, toReport, toTask, verifyToken } from './map.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -190,6 +192,12 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
   },
   async 'GET /emails/replies'(c) { return (await handlers['GET /workspace'](c) as any).replies; },
 
+  // ---------- Sparky help chat (answers come from the "Sparky Knowledge" table) ----------
+  async 'GET /sparky'({ u }) {
+    const rows = must(await db.from('Sparky Knowledge').select('Category,Question,Response,Role').in('Role', ['All', u.role]).limit(500)) || [];
+    return rows.filter((r: any) => r.Question && r.Response).map((r: any) => ({ q: r.Question, a: r.Response, cat: String(r.Category || '').replace(/^[^A-Za-z]+/, '') }));
+  },
+
   // ---------- messenger / posts: not connected yet ----------
   async 'GET /conversations'() { return { convos: [], pages: [] }; },
   async 'PUT /conversations/:id'() { throw new HttpError(501, 'Messenger is not connected to this backend yet.'); },
@@ -235,6 +243,28 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
     adminOnly(u);
     const [ag, ad, rp] = await Promise.all([db.from('Agents').select('*').order('name'), db.from('Admin_Accounts').select('email,id,name,username,phone,status'), db.from('Support Reports').select('*').order('Timestamp', { ascending: false }).limit(300)]);
     return { agentsDir: (must(ag) || []).map(toAgentDir), admins: (must(ad) || []).map(toAdmin), reports: (must(rp) || []).map(toReport) };
+  },
+  async 'GET /admin/data/tables'({ u, q }) {
+    adminOnly(u);
+    const d = Number(q.get('days')); return await listTables(db, d > 0 ? Math.min(d, 3650) : null);
+  },
+  async 'GET /admin/data'({ u, q }) {
+    adminOnly(u);
+    const d = Number(q.get('days'));
+    const r: any = await queryData(db, { table: q.get('table') || '', page: Math.max(0, Number(q.get('page')) || 0), q: (q.get('q') || '').slice(0, 100), col: q.get('col') || '', days: d > 0 ? Math.min(d, 3650) : null });
+    if (r.notFound) throw new HttpError(404, 'Unknown table.');
+    return r;
+  },
+  async 'GET /admin/storage'({ u }) { adminOnly(u); return await storageStats(db); },
+  async 'GET /admin/storage/preview'({ u, q }) {
+    adminOnly(u);
+    return await previewArchive(db, Math.min(60, Math.max(1, Number(q.get('months')) || 6)));
+  },
+  async 'POST /admin/storage/transfer'({ u, body }) {
+    adminOnly(u);
+    if (body.confirm !== 'TRANSFER') throw new HttpError(400, 'Confirmation is required.');
+    try { return await transferChunk(db, { table: String(body.table || ''), months: Math.min(60, Math.max(1, Number(body.months) || 6)), by: u.email }); }
+    catch (e) { throw new HttpError(400, (e as Error).message); }
   },
   async 'PUT /admin/agents/:id'({ u, body }) {
     adminOnly(u);

@@ -53,6 +53,10 @@ Object.assign(DEMO_OPS, {
     const page = Number(q.page) || 0;
     return { table: q.table, columns: cols, page, pageSize: 50, total: rows.length, rows: rows.slice(page * 50, page * 50 + 50).map(r => Object.fromEntries(cols.map(c => [c, r[c]]))) };
   },
+  // Database & Storage (demo): sample numbers, and a transfer that only pretends.
+  loadStorage() { return { dbBytes: 44.37 * 1048576, quotaMB: 500, archive: { configured: true, sheetUrl: '' }, log: [], tables: [['GMerged_Leads', 13889, 15.1], ['Page_Message_Leads', 13400, 11.5], ['Leads', 1449, .88], ['Chat_Leads', 462, .14]].map(([name, rows, mb]) => ({ name, rows, bytes: mb * 1048576, archivable: name !== 'GMerged_Leads' })) }; },
+  previewArchive() { return [['Chat_Leads', 462, 120], ['Leads', 1449, 800], ['Page_Message_Leads', 13400, 9000]].map(([name, rows, eligible]) => ({ name, rows, eligible })); },
+  transferArchive() { return { moved: 0, remaining: 0 }; },
   loadSparky() { return typeof SPARKY !== 'undefined' ? SPARKY : []; },
   loadWorkspace() {
     const d = demoDb(), me = demoMe(d);

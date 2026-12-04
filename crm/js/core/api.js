@@ -36,6 +36,9 @@ const api = {
   deleteEmail: id => call('deleteEmail', { id }),
   loadReplies: () => call('loadEmailReplies'),
   loadSparky: () => call('loadSparky'),
+  loadStorage: () => call('loadStorage'),
+  previewArchive: months => call('previewArchive', { query: { months } }),
+  transferArchive: body => call('transferArchive', { body }),
   loadDataTables: days => call('loadDataTables', { query: days ? { days } : {} }),
   loadData: p => call('loadData', { query: Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== '')) }),
   // Profile

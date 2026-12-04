@@ -54,3 +54,12 @@ Create `js/agent/mything.js` (or `js/admin/`), call `registerRoute({id, label, i
 - "Send" on an email saves it as `Scheduled`; your existing mail job must send it.
 - The login lockout counter lives in memory per function instance.
 - If a Google Sheets sync overwrites these tables, edits made here can be replaced. Confirm the sync direction.
+
+## Database & Storage (admin)
+Admin > **Database & Storage** shows how much of the live database is used and moves old records to a backup Google Spreadsheet.
+
+1. Create the backup spreadsheet and add `backend-examples/apps-script/ArchiveReceiver.gs` to it (setup steps are at the top of that file).
+2. In Supabase set the `crm-api` function secrets: `ARCHIVE_WEBHOOK_URL`, `ARCHIVE_WEBHOOK_SECRET`, `ARCHIVE_SHEET_URL` (optional `STORAGE_QUOTA_MB`, default 500).
+3. Choose a retention cutoff, **Preview eligible records**, tick the tables, then **Transfer**.
+
+Safety: each batch is copied to the spreadsheet, the spreadsheet reports how many of those rows it now holds, and only a full match deletes them from Supabase. Only these tables can be moved: Chat_Leads, Leads, Page_Message_Leads, Landing_Page_Leads, Aftersales-DST, Buyer Follow-up Log, Email Open Log, Lead_Assignment_History, Support Reports. Every transfer is logged in `crm_archive_log`. If your Google Sheet sync reads these tables, make sure it will not re-import the rows.

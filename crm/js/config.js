@@ -43,6 +43,9 @@ window.CRM_CONFIG = {
     loadEmailReplies:   ['GET',    '/emails/replies'],
     loadDataTables:     ['GET',    '/admin/data/tables'],         // query: { days? }  (admin only, read-only)
     loadData:           ['GET',    '/admin/data'],                // query: { table, page, q, col, days? }
+    loadStorage:        ['GET',    '/admin/storage'],             // database size + table breakdown (admin only)
+    previewArchive:     ['GET',    '/admin/storage/preview'],     // query: { months }
+    transferArchive:    ['POST',   '/admin/storage/transfer'],    // body: { table, months, confirm: 'TRANSFER' } -> { moved, remaining }
     loadSparky:         ['GET',    '/sparky'],                     // help answers for the Sparky chat
     saveReport:         ['PUT',    '/support-reports/:id'],
     // Profile (agents and admins)

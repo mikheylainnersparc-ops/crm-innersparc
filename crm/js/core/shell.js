@@ -75,7 +75,10 @@ function setNavCollapsed(c) {
   try { localStorage.setItem('innersparc.nav', c ? '1' : '0'); } catch { /* ignore */ }
 }
 
-function signOut() { CRM_AUTH.signOut(); }
+async function signOut() {
+  const ok = await confirmDialog({ title: 'Log out of Inner SPARC?', message: 'You will be signed out of this device and will need to sign in again to continue.', confirm: 'Log out', danger: true });
+  if (ok) CRM_AUTH.signOut();
+}
 function userMenu() {
   const dark = document.documentElement.dataset.theme === 'dark';
   openMenu($('#userBtn'), [

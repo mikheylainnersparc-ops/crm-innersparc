@@ -46,3 +46,23 @@ body.nav-collapsed .nav-sec { font-size: 0; padding: 8px 0; border-top: 1px soli
 .dv-tab.dim:not(.on) { color: var(--muted); }
 .dv-tab.dim:not(.on) small { background: transparent; color: var(--muted); opacity: .7; font-weight: 500; }
 @media (max-width: 900px) { .dv-split { grid-template-columns: 1fr; } .dv-tab-list { max-height: 220px; overflow-y: auto; } }
+
+/* Database & Storage */
+.st-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.st-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.st-top h3 { font-size: 19px; margin-top: 2px; }
+.st-eyebrow { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
+.st-use { display: flex; justify-content: space-between; font-size: 13.5px; margin: 6px 0; }
+.st-bar { height: 10px; border-radius: 99px; background: var(--hover); overflow: hidden; margin: 8px 0; }
+.st-bar i { display: block; height: 100%; border-radius: 99px; transition: width .4s var(--ease); }
+.st-p { margin: 0 0 14px; font-size: 13.5px; }
+.st-sec { margin-top: 30px; }
+.st-sec h2 { font-size: 18px; margin: 0 0 6px; } .st-sec > p { margin: 0 0 14px; font-size: 13.5px; max-width: 820px; }
+.st-lab { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.st-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .st-row .select { width: auto; min-width: 210px; }
+.st-warn { margin: 12px 0 0; color: var(--amber); font-size: 13px; font-weight: 600; }
+.st-mini { height: 6px; border-radius: 99px; background: var(--hover); overflow: hidden; } .st-mini i { display: block; height: 100%; background: var(--navy); border-radius: 99px; }
+.st-prog { margin-top: 14px; display: grid; gap: 6px; }
+.st-pl { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; background: var(--surface); }
+.st-pl.run { border-color: var(--navy); } .st-pl.done b { color: var(--green); } .st-pl.err { border-color: var(--red); } .st-pl.err b { color: var(--red); } .st-pl.wait { opacity: .6; }
+@media (max-width: 900px) { .st-cards { grid-template-columns: 1fr; } }
