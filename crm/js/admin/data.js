@@ -95,7 +95,6 @@ function dvExport(mode) {
 }
 
 registerRoute({ id: 'databrowser', label: 'Data Browser', icon: 'table', admin: true, build: () => dvBuild('browser'), render: () => dvPaint('browser'), ready: '#dv-browser' });
-registerRoute({ id: 'archive', label: 'Archive', icon: 'inbox', admin: true, build: () => dvBuild('archive'), render: () => dvPaint('archive'), ready: '#dv-archive' });
 
 const dvMode = () => (UI.route === 'archive' ? 'archive' : 'browser');
 Object.assign(ACTIONS, {
