@@ -99,6 +99,7 @@ export async function saveConvo(db: any, id: string, b: any) {
   const patch: Record<string, unknown> = {};
   if (b.unread !== undefined) patch.unread = Math.max(0, Number(b.unread) || 0);
   if (b.profileLink !== undefined) { const v = String(b.profileLink || '').trim(); if (v && !/^https?:\/\/\S+\.\S+$/.test(v)) throw new Error('Enter a full link starting with https://'); patch.profile_link = v.slice(0, 300); }
+  if (b.name !== undefined) { const v = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 80); if (!v) throw new Error('Enter a name.'); patch.name = v; }
   if (b.leadId !== undefined) patch.lead_id = String(b.leadId || '').slice(0, 60);
   if (!Object.keys(patch).length) return { id };
   must(await db.from('crm_conversations').update(patch).eq('id', id));

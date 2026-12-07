@@ -126,10 +126,12 @@ function renderInfo(c) {
   $('#ibInfo').innerHTML = `<div class="ib-prof"><span class="avatar big">${esc(initials(c.name))}</span><h3>${esc(c.name)}</h3><span class="badge">${esc(c.channel || 'Messenger')}</span>
       ${c.profileLink ? `<a class="btn sm" href="${esc(c.profileLink)}" target="_blank" rel="noopener">Open Facebook profile ↗</a>` : `<a class="btn sm" href="${fb}" target="_blank" rel="noopener">Search on Facebook ↗</a>`}
       <p class="muted sm">${c.profileLink ? 'Confirmed profile link saved.' : 'Add a confirmed profile link below for direct access. Profile photo unavailable.'}</p>
+      <details class="ib-link"><summary>Edit customer name</summary>
+        <form id="ibNameForm" data-id="${esc(c.id)}" novalidate><input class="input" name="name" maxlength="80" placeholder="Customer's full name" value="${esc(c.name)}" aria-label="Customer name"><span class="err"></span><button class="btn sm" type="submit">Save name</button></form></details>
       <details class="ib-link"><summary>Add or update profile link</summary>
         <form id="ibLinkForm" data-id="${esc(c.id)}" novalidate><input class="input" name="link" type="url" placeholder="https://facebook.com/…" value="${esc(c.profileLink || '')}" aria-label="Facebook profile link"><span class="err"></span><button class="btn sm" type="submit">Save link</button></form></details></div>
     <div class="ib-lead"><div class="ib-lead-head"><b>Lead record</b><span>${lead ? `<button class="icon-btn" data-action="open-lead" data-id="${esc(lead.id)}" aria-label="View lead" data-tip="View lead" data-ic="eye" data-s="16"></button>` : `<button class="btn sm primary" data-action="ib-claim" data-id="${esc(c.id)}">${IS_ADMIN ? 'Create lead' : 'Claim'}</button>`}</span></div>
-      <p class="ib-lead-note">${lead ? `Lead saved · <b>${esc(lead.id)}</b> · Owner: ${esc(lead.agent || 'Unassigned')}` : `Automatically saved · <b>PM-${esc(String(c.id).replace(/\D/g, '') || c.id)}</b> · Unassigned. ${IS_ADMIN ? 'Create a lead to edit these details.' : 'The first agent to reply will own this lead.'}`}</p>
+      <p class="ib-lead-note">${lead ? `Lead saved · <b>${esc(lead.id)}</b> · Owner: ${esc(lead.agent || 'Unassigned')}` : `Automatically saved · <b>PM-${esc(String(c.id).replace(/\D/g, '').slice(-6) || c.id)}</b> · Unassigned. ${IS_ADMIN ? 'Create a lead to edit these details.' : 'The first agent to reply will own this lead.'}`}</p>
       <form id="ibLeadForm" data-id="${esc(c.id)}" novalidate>
         <div class="field"><label for="ib-stage">Stage</label><select id="ib-stage" name="stage" ${dis}>${opt(ALL_STAGES, lead ? lead.stage : 'Inquiry Stage')}</select></div>
         <div class="field"><label for="ib-phone">Contact No.</label><input id="ib-phone" name="phone" class="input" inputmode="tel" placeholder="09XX XXX XXXX" value="${esc(lead ? lead.phone : '')}" ${dis}></div>
@@ -208,6 +210,13 @@ async function sendReply(form) {
 document.addEventListener('submit', async e => {
   const f = e.target;
   if (f.id === 'ibForm') { e.preventDefault(); sendReply(f); }
+  if (f.id === 'ibNameForm') {
+    e.preventDefault(); const c = S.convos.find(x => x.id === f.dataset.id), v = f.elements.name.value.trim().replace(/\s+/g, ' ');
+    if (!v) return fieldErr(f, 'name', 'Enter a name');
+    if (v === c.name) return;
+    const old = c.name; c.name = v; renderInbox();
+    try { await api.saveConvo(c); const l = c.leadId && findLead(c.leadId); if (l && /^Messenger user/.test(l.name)) patchLead(l, { name: v }, 'Name updated'); toast('Name saved'); } catch (err) { c.name = old; renderInbox(); toast(err.message, { error: true }); }
+  }
   if (f.id === 'ibLinkForm') {
     e.preventDefault(); const c = S.convos.find(x => x.id === f.dataset.id), v = f.elements.link.value.trim();
     if (v && !/^https?:\/\/\S+\.\S+/.test(v)) return fieldErr(f, 'link', 'Enter a full link starting with https://');
