@@ -8,6 +8,7 @@ import { same } from './map.ts';
 const env = (k: string) => Deno.env.get(k) || '';
 const GRAPH = () => `https://graph.facebook.com/${env('META_GRAPH_VERSION') || 'v23.0'}`;
 const DAY = 864e5;
+const BUCKET = 'crm-chat-files', MAX_FILES = 5, MAX_BYTES = 5 * 1024 * 1024, MAX_TOTAL = 10 * 1024 * 1024;
 const enc = new TextEncoder();
 export const metaConfigured = () => !!(env('META_PAGE_TOKEN') && env('META_APP_SECRET') && env('META_VERIFY_TOKEN'));
 const must = (r: { data: any; error: any }): any => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -82,11 +83,15 @@ export async function listConvos(db: any, limit = 100) {
   const convs = must(await db.from('crm_conversations').select('*').order('last_message_at', { ascending: false }).limit(limit)) || [];
   const ids = convs.map((c: any) => c.id);
   const msgs = ids.length ? (must(await db.from('crm_messages').select('*').in('conv_id', ids).order('at', { ascending: false }).limit(3000)) || []).reverse() : [];
+  // files we sent are kept in a private bucket; give the browser a link that works for one hour
+  const paths = msgs.flatMap((m: any) => (m.attachments || []).map((a: any) => a.path).filter(Boolean)).slice(-200);
+  const urls: Record<string, string> = {};
+  if (paths.length) { const r = await db.storage.from(BUCKET).createSignedUrls(paths, 3600); (r.data || []).forEach((x: any) => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
   const pageIds = [...new Set<string>(convs.map((c: any) => c.page_id))];
   const names: Record<string, string> = {}; await Promise.all(pageIds.map(async id => { names[id] = await pageName(id); }));
   return {
     connected: metaConfigured(), pages: pageIds.map(id => ({ id, name: names[id] })),
-    convos: convs.map((c: any) => toConvo(c, msgs.filter((m: any) => m.conv_id === c.id), names[c.page_id])),
+    convos: convs.map((c: any) => toConvo(c, msgs.filter((m: any) => m.conv_id === c.id).map((m: any) => ({ ...m, attachments: (m.attachments || []).map((a: any) => a.path ? { ...a, url: urls[a.path] || '' } : a) })), names[c.page_id])),
   };
 }
 
@@ -101,19 +106,50 @@ export async function saveConvo(db: any, id: string, b: any) {
 }
 
 // Meta's rules: within 24 h of the customer's last message any reply is allowed; up to 7 days later a human agent may still answer support questions (HUMAN_AGENT tag); after that nothing can be sent.
-export async function sendReply(db: any, id: string, text: string, by: string) {
+type FileIn = { name: string; type: string; data: string };
+const kindOf = (t: string) => t.startsWith('image/') ? 'image' : t.startsWith('video/') ? 'video' : t.startsWith('audio/') ? 'audio' : 'file';
+const safeName = (n: string) => String(n || 'file').replace(/[^\w.\- ]+/g, '_').slice(-80) || 'file';
+function decode(b64: string) { const bin = atob(String(b64 || '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
+async function toMeta(psid: string, tagged: boolean, message: unknown, file?: { bytes: Uint8Array; type: string; name: string; kind: string }) {
+  const head: Record<string, string> = { messaging_type: tagged ? 'MESSAGE_TAG' : 'RESPONSE' }; if (tagged) head.tag = 'HUMAN_AGENT';
+  let r: Response;
+  if (file) {   // files are uploaded straight to Meta with the message
+    const fd = new FormData(); fd.append('recipient', JSON.stringify({ id: psid })); Object.entries(head).forEach(([k, v]) => fd.append(k, v));
+    fd.append('message', JSON.stringify({ attachment: { type: file.kind, payload: { is_reusable: false } } })); fd.append('filedata', new Blob([file.bytes], { type: file.type }), file.name);
+    r = await fetch(`${GRAPH()}/me/messages`, { method: 'POST', headers: auth(), body: fd });
+  } else r = await fetch(`${GRAPH()}/me/messages`, { method: 'POST', headers: { ...auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id: psid }, ...head, message }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || 'Facebook did not accept the message.');
+  return String(j.message_id || 'out_' + crypto.randomUUID());
+}
+
+export async function sendReply(db: any, id: string, text: string, by: string, files: FileIn[] = []) {
   if (!metaConfigured()) throw new Error('Facebook is not connected yet.');
   const c = must(await db.from('crm_conversations').select('*').eq('id', id).limit(1))?.[0];
   if (!c) throw new Error('Conversation not found.');
-  text = String(text || '').trim(); if (!text) throw new Error('Write a message first.'); if (text.length > 2000) throw new Error('Messages can be up to 2,000 characters.');
+  text = String(text || '').trim(); files = Array.isArray(files) ? files : [];
+  if (!text && !files.length) throw new Error('Write a message or attach a file first.');
+  if (text.length > 2000) throw new Error('Messages can be up to 2,000 characters.');
+  if (files.length > MAX_FILES) throw new Error(`You can attach up to ${MAX_FILES} files at a time.`);
+  const decoded = files.map(f => ({ name: safeName(f.name), type: String(f.type || 'application/octet-stream').slice(0, 100), bytes: decode(f.data) }));
+  const big = decoded.find(f => f.bytes.length > MAX_BYTES); if (big) throw new Error(`${big.name} is larger than ${MAX_BYTES / 1048576} MB.`);
+  if (decoded.reduce((n, f) => n + f.bytes.length, 0) > MAX_TOTAL) throw new Error(`Attachments are over ${MAX_TOTAL / 1048576} MB in total.`);
   const last = c.last_customer_at ? Date.parse(c.last_customer_at) : 0, age = Date.now() - last;
   if (!last || age >= 7 * DAY) throw new Error('The 7-day reply window has closed. Contact this customer by phone or email instead.');
   const tagged = age >= DAY;
-  const r = await fetch(`${GRAPH()}/me/messages`, { method: 'POST', headers: { ...auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id: c.psid }, messaging_type: tagged ? 'MESSAGE_TAG' : 'RESPONSE', ...(tagged ? { tag: 'HUMAN_AGENT' } : {}), message: { text } }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j.error && j.error.message) || 'Facebook did not accept the message.');
-  const at = new Date().toISOString(), mid = String(j.message_id || 'out_' + crypto.randomUUID());
-  must(await db.from('crm_messages').upsert({ id: mid, conv_id: id, from_who: 'me', text, at, sent_by: by }, { onConflict: 'id', ignoreDuplicates: true }));
-  must(await db.from('crm_conversations').update({ last_message_at: at, unread: 0 }).eq('id', id));
-  return { id: mid, from: 'me', text, at, page: await pageName(c.page_id), by, window: tagged ? 'human_agent' : 'standard' };
+  let sent = 0, at = new Date().toISOString();
+  const save = async (mid: string, t: string, atts: unknown[]) => {
+    at = new Date().toISOString();
+    must(await db.from('crm_messages').upsert({ id: mid, conv_id: id, from_who: 'me', text: t, attachments: atts, at, sent_by: by }, { onConflict: 'id', ignoreDuplicates: true }));
+    must(await db.from('crm_conversations').update({ last_message_at: at, unread: 0 }).eq('id', id)); sent++;
+  };
+  if (text) await save(await toMeta(c.psid, tagged, { text }), text, []);
+  for (const f of decoded) {
+    const kind = kindOf(f.type), mid = await toMeta(c.psid, tagged, null, { ...f, kind });
+    const path = `${id}/${crypto.randomUUID()}-${f.name}`;
+    const up = await db.storage.from(BUCKET).upload(path, f.bytes, { contentType: f.type });   // keep a copy so the CRM can show what was sent
+    await save(mid, '', [{ name: f.name, type: kind, size: f.bytes.length, ...(up.error ? {} : { path }) }]);
+  }
+  return { sent, by, at, page: await pageName(c.page_id), window: tagged ? 'human_agent' : 'standard' };
 }

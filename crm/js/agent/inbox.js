@@ -7,7 +7,7 @@
 'use strict';
 
 const IB = { sel: '', page: '', q: '', within24: false, files: [], emoji: false, info: false, note: '' };
-const IB_LIMITS = { chars: 2000, files: 10, fileBytes: 10 * 1024 * 1024, totalBytes: 20 * 1024 * 1024 };
+const IB_LIMITS = { chars: 2000, files: 5, fileBytes: 5 * 1024 * 1024, totalBytes: 10 * 1024 * 1024 };
 const IB_META_URL = 'https://business.facebook.com/latest/inbox/messenger';   // where read-only chats are answered
 const IB_EMOJI = ['😀', '😊', '😍', '👍', '🙏', '🎉', '🏠', '🔑', '📅', '📞', '✅', '❤️', '😅', '👋', '✨', '💬', '📍', '💰', '🤝', '😉', '🙌', '👏', '🔥', '😢'];
 
@@ -17,13 +17,24 @@ const lastCustomerAt = c => { if (c.lastCustomerAt) return Date.parse(c.lastCust
 // Meta's rules: 24 hours to reply after the customer's last message, then 7 days for a human agent to answer support questions.
 const WEEK = 7 * DAY;
 const winState = c => { const t = lastCustomerAt(c); if (!t) return { mode: 'closed' }; const age = Date.now() - t; return age < DAY ? { mode: 'open', left: DAY - age } : age < WEEK ? { mode: 'agent', left: WEEK - age } : { mode: 'closed' }; };
-const leftText = ms => ms >= DAY ? `${Math.floor(ms / DAY)}d ${Math.floor(ms % DAY / 36e5)}h` : ms >= 36e5 ? `${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m` : `${Math.max(1, Math.ceil(ms / 6e4))}m`;
+const pad2 = n => String(n).padStart(2, '0');
+const leftText = ms => ms >= DAY ? `${Math.floor(ms / DAY)}d ${Math.floor(ms % DAY / 36e5)}h ${pad2(Math.floor(ms % 36e5 / 6e4))}m` : `${Math.floor(ms / 36e5)}h ${pad2(Math.floor(ms % 36e5 / 6e4))}m ${pad2(Math.floor(ms % 6e4 / 1e3))}s`;
 const within24 = c => winState(c).mode === 'open';
 const IB_REAL = () => !window.CRM_CONFIG || window.CRM_CONFIG.mode !== 'demo';   // attachments are only simulated in demo mode
-function winPill(c) { const w = winState(c); return w.mode === 'open' ? `<span class="badge green">Reply window · ${leftText(w.left)} left</span>` : w.mode === 'agent' ? `<span class="badge amber">Human agent window · ${leftText(w.left)} left</span>` : `<span class="badge red">Reply window closed</span>`; }
+const winLabel = (c, short) => { const w = winState(c); return w.mode === 'open' ? (short ? `${leftText(w.left)} left` : `Reply window · ${leftText(w.left)} left`) : w.mode === 'agent' ? (short ? `Agent · ${leftText(w.left)}` : `Human agent window · ${leftText(w.left)} left`) : (short ? 'Closed' : 'Reply window closed'); };
+const winCls = c => ({ open: 'green', agent: 'amber', closed: 'red' })[winState(c).mode];
+const winPill = c => `<span class="badge ${winCls(c)}" data-win="${esc(c.id)}" data-mode="${winState(c).mode}">${winLabel(c)}</span>`;
 const stamp = ts => { const d = new Date(ts); return `${d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} · ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}`; };
 const shortDate = ts => new Date(ts).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+const okUrl = u => /^https?:\/\//i.test(u || '');
+function attHTML(a) {
+  const nm = esc(a.name || (a.type ? a.type[0].toUpperCase() + a.type.slice(1) : 'Attachment')), sz = a.size ? ` <small>${kb(a.size)}</small>` : '';
+  if (okUrl(a.url) && a.type === 'image') return `<a class="ib-img" href="${esc(a.url)}" target="_blank" rel="noopener"><img src="${esc(a.url)}" alt="${nm}" loading="lazy"></a>`;
+  if (okUrl(a.url)) return `<a class="ib-att" href="${esc(a.url)}" target="_blank" rel="noopener">${ic('doc', 13)} ${nm}${sz}</a>`;
+  return `<span class="ib-att">${ic('doc', 13)} ${nm}${sz}</span>`;
+}
 
 function buildInbox() {
   $('#main').innerHTML = `<div class="page ib-page">
@@ -64,7 +75,7 @@ function renderInbox() {
       <span class="avatar">${esc(initials(c.name))}</span>
       <span class="ib-item-body"><span class="ib-item-top"><b>${esc(c.name)}</b><small>${esc(shortDate(m.at))}</small></span>
         <span class="ib-prev">${m.from === 'me' ? 'You: ' : ''}${esc(m.text || (m.attachments && m.attachments.length ? 'Attachment' : ''))}</span>
-        ${IB.page ? '' : `<span class="ib-pg">${esc(pageName(c.pageId))}</span>`}</span>${c.unread ? '<i class="ib-dot" aria-label="Unread"></i>' : ''}</button>`;
+        <span class="ib-pg">${IB.page ? '' : esc(pageName(c.pageId)) + ' · '}<span class="ib-wl ${winCls(c)}" data-win="${esc(c.id)}" data-short="1" data-mode="${winState(c).mode}">${winLabel(c, true)}</span></span></span>${c.unread ? '<i class="ib-dot" aria-label="Unread"></i>' : ''}</button>`;
   }).join('') : `<div class="empty"><span class="em-ic">${ic('chat', 22)}</span><b>No conversations</b>${IB.within24 || IB.q ? 'Try clearing the filters.' : 'Messages from your Pages will appear here.'}</div>`;
   renderChat();
 }
@@ -79,7 +90,7 @@ function renderChat() {
   }
   const pg = pageName(c.pageId), win = winState(c);
   const body = c.messages.map(m => `<div class="ib-msg ${m.from}"><span class="ib-who">${esc(m.from === 'me' ? (m.page || pg) : c.name)}</span>
-    <div class="ib-bub">${m.text ? `<p>${esc(m.text)}</p>` : ''}${(m.attachments || []).map(a => `<span class="ib-att">${ic('doc', 13)} ${esc(a.name)} <small>${kb(a.size)}</small></span>`).join('')}</div>
+    <div class="ib-bub">${m.text ? `<p>${esc(m.text)}</p>` : ''}${(m.attachments || []).map(attHTML).join('')}</div>
     <small class="ib-time">${esc(stamp(m.at))}</small></div>`).join('');
   const prevScroll = $('#ibThread');
   const keepText = $('#ibText') ? $('#ibText').value : '';
@@ -88,7 +99,7 @@ function renderChat() {
       <button class="btn sm ib-info-btn" data-action="ib-info">Details</button></div>
     <div class="ib-thread" id="ibThread" tabindex="0" aria-label="Messages">${body}</div>
     ${win.mode === 'closed' ? `<div class="ib-ro"><div class="ib-ro-msg">The 7-day reply window has closed${lastCustomerAt(c) ? ' (the customer last wrote on ' + esc(shortDate(lastCustomerAt(c))) + ')' : ''}. This chat stays here to read, but Facebook does not allow more replies. Contact the customer by phone or email from the lead record, or wait for them to message again.</div></div>`
-      : (win.mode === 'agent' ? `<div class="ib-ro"><div class="ib-ro-msg ib-agent">It has been more than 24 hours since the customer wrote. You can still send a support reply for <b>${leftText(win.left)}</b>. Facebook only allows personal replies here, not promotions or automated messages.</div></div>` : '') + composerHTML(c, pg)}`;
+      : (win.mode === 'agent' ? `<div class="ib-ro"><div class="ib-ro-msg ib-agent">It has been more than 24 hours since the customer wrote. You can still send a support reply for <b data-wl="${esc(c.id)}">${leftText(win.left)}</b>. Facebook only allows personal replies here, not promotions or automated messages.</div></div>` : '') + composerHTML(c, pg)}`;
   hydrateIcons($('#ibChat'));
   if ($('#ibText') && keepText) $('#ibText').value = keepText;
   const th = $('#ibThread'); th.scrollTop = th.scrollHeight;
@@ -99,12 +110,12 @@ function composerHTML(c, pg) {
   return `<form class="ib-composer" id="ibForm" data-id="${esc(c.id)}" novalidate>
     ${IB.files.length ? `<div class="ib-files">${IB.files.map((f, i) => `<span class="chip">${esc(f.name)} <small>${kb(f.size)}</small><button type="button" data-action="ib-file-x" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join('')}</div>` : ''}
     <textarea id="ibText" class="input" name="text" rows="2" maxlength="${IB_LIMITS.chars}" placeholder="Reply as ${esc(pg)}" aria-label="Reply as ${esc(pg)}"></textarea>
-    <div class="ib-bar">${IB_REAL() ? '' : `<button type="button" class="icon-btn" data-action="ib-attach" aria-label="Attach files" data-tip="Attach files" data-ic="plus" data-s="18"></button>`}
+    <div class="ib-bar"><button type="button" class="icon-btn" data-action="ib-attach" aria-label="Attach files" data-tip="Attach files" data-ic="plus" data-s="18"></button>
       <span class="ib-emoji-wrap"><button type="button" class="icon-btn" data-action="ib-emoji" aria-label="Insert emoji" aria-expanded="${IB.emoji}">😊</button>
       ${IB.emoji ? `<div class="ib-emoji" role="listbox">${IB_EMOJI.map(e => `<button type="button" data-action="ib-pick" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>` : ''}</span>
       <input type="file" id="ibFileIn" multiple hidden>
       <span class="grow"></span><button class="icon-btn ib-send" type="submit" aria-label="Send reply" data-ic="send" data-s="18"></button></div>
-    <div class="ib-foot"><small class="muted">${IB_REAL() ? 'Text replies only for now' : `Up to ${IB_LIMITS.files} attachments · 10 MB each, 20 MB total`} · Shift+Enter for a new line.</small><small class="muted" id="ibCtr">0 / 2,000</small></div></form>`;
+    <div class="ib-foot"><small class="muted">Up to ${IB_LIMITS.files} files · ${IB_LIMITS.fileBytes / 1048576} MB each, ${IB_LIMITS.totalBytes / 1048576} MB total · Shift+Enter for a new line.</small><small class="muted" id="ibCtr">0 / 2,000</small></div></form>`;
 }
 
 function updateCounter() { const t = $('#ibText'), c = $('#ibCtr'); if (t && c) c.textContent = `${t.value.length.toLocaleString()} / ${IB_LIMITS.chars.toLocaleString()}`; }
@@ -169,10 +180,12 @@ async function convoToLead(id, silent) {
 
 function ibValidateFiles(files) {
   if (files.length > IB_LIMITS.files) return `You can attach up to ${IB_LIMITS.files} files.`;
-  const big = files.find(f => f.size > IB_LIMITS.fileBytes); if (big) return `${big.name} is larger than 10 MB.`;
-  if (files.reduce((s, f) => s + f.size, 0) > IB_LIMITS.totalBytes) return 'Attachments are over 20 MB in total.';
+  const big = files.find(f => f.size > IB_LIMITS.fileBytes); if (big) return `${big.name} is larger than ${IB_LIMITS.fileBytes / 1048576} MB.`;
+  if (files.reduce((s, f) => s + f.size, 0) > IB_LIMITS.totalBytes) return `Attachments are over ${IB_LIMITS.totalBytes / 1048576} MB in total.`;
   return '';
 }
+
+const readB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Could not read ' + f.name)); r.readAsDataURL(f); });
 
 async function sendReply(form) {
   const c = S.convos.find(x => x.id === form.dataset.id); if (!c) return;
@@ -182,11 +195,12 @@ async function sendReply(form) {
   const btn = $('.ib-send', form); btn.disabled = true;
   try {
     if (!c.leadId && !IS_ADMIN) await convoToLead(c.id, true).catch(() => { throw new Error('Could not claim the lead.'); });
-    const msg = { id: uid('M'), from: 'me', text, at: new Date().toISOString(), page: pageName(c.pageId), attachments: files.map(f => ({ name: f.name, size: f.size, type: f.type })) };
+    const msg = { id: uid('M'), from: 'me', text, at: new Date().toISOString(), page: pageName(c.pageId), attachments: files.map(f => ({ name: f.name, size: f.size, type: /^image\//.test(f.type) ? 'image' : 'file' })) };
+    const payload = { pageId: c.pageId, text, attachments: IB_REAL() ? await Promise.all(files.map(async f => ({ name: f.name, type: f.type || 'application/octet-stream', data: await readB64(f) }))) : msg.attachments };
     c.messages.push(msg); IB.files = []; IB.emoji = false; $('#ibText').value = ''; renderInbox();
     const lead = c.leadId && findLead(c.leadId); if (lead) { lead.lastActivityAt = msg.at; lead.awaitingReply = false; }
-    try { await api.sendMessage(c, { pageId: c.pageId, text, attachments: msg.attachments }); }
-    catch (e) { c.messages = c.messages.filter(m => m !== msg); renderInbox(); $('#ibText').value = text; toast('Message not sent: ' + e.message, { error: true }); }
+    try { await api.sendMessage(c, payload); if (IB_REAL()) ibRefresh(true); }
+    catch (e) { c.messages = c.messages.filter(m => m !== msg); renderInbox(); $('#ibText') && ($('#ibText').value = text); toast('Message not sent: ' + e.message, { error: true }); if (IB_REAL()) ibRefresh(true); }
   } catch (e) { toast(e.message, { error: true }); }
   const b2 = $('.ib-send'); if (b2) b2.disabled = false;
 }
@@ -232,6 +246,18 @@ document.addEventListener('click', e => { if (IB.emoji && !e.target.closest('.ib
 
 registerRoute({ id: 'inbox', label: 'Messenger Inbox', icon: 'chat', build: buildInbox, render: renderInbox, ready: '#ibList', onEnter: () => { IB.sel = ''; IB.files = []; IB.emoji = false; IB.note = ''; },
   badge: () => S.convos.filter(c => c.unread).length, badgeTip: 'Unread chats' });
+
+// Live countdown: every second the timers update in place; when a window changes (24 hours over, 7 days over) the chat redraws so the reply box locks or switches mode.
+function ibTick() {
+  if (UI.route !== 'inbox') return;
+  for (const el of document.querySelectorAll('[data-win]')) {
+    const c = S.convos.find(x => x.id === el.dataset.win); if (!c) continue;
+    if (winState(c).mode !== el.dataset.mode) { renderInbox(); return; }
+    const t = winLabel(c, !!el.dataset.short); if (el.textContent !== t) el.textContent = t;
+  }
+  for (const el of document.querySelectorAll('[data-wl]')) { const c = S.convos.find(x => x.id === el.dataset.wl), w = c && winState(c); if (w && w.left) el.textContent = leftText(w.left); }
+}
+setInterval(ibTick, 1000);
 
 // New messages arrive without pressing Refresh: check every 15 seconds while this screen is open.
 setInterval(() => { if (UI.route === 'inbox' && !document.hidden) ibRefresh(true); }, 15000);

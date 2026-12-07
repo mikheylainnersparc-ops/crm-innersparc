@@ -75,5 +75,5 @@ The `crm-api` Edge Function implements every route in `js/config.js > endpoints`
 ## Messenger (Supabase backend)
 - `GET /conversations` -> `{ convos, pages, connected }`. A convo is `{ id, pageId, name, unread, leadId, profileLink, lastCustomerAt, messages: [{ id, from: 'me'|'them', text, at, by }] }`.
 - `PUT /conversations/:id` accepts `unread`, `profileLink`, `leadId`.
-- `POST /conversations/:id/messages` body `{ text }`. Sent as a normal reply within 24 h of `lastCustomerAt`, with the `HUMAN_AGENT` tag from 24 h to 7 days, rejected after 7 days.
+- `POST /conversations/:id/messages` body `{ text, attachments: [{ name, type, data }] }` (`data` is the file as base64; up to 5 files, 5 MB each, 10 MB total). Sent as a normal reply within 24 h of `lastCustomerAt`, with the `HUMAN_AGENT` tag from 24 h to 7 days, rejected after 7 days.
 - `GET|POST /webhook/meta` is called by Meta (no session; the request signature is checked with `META_APP_SECRET`).

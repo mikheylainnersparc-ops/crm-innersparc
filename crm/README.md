@@ -75,4 +75,4 @@ Setup:
 3. In Meta app > Messenger > Webhooks set the callback URL to `https://<project>.supabase.co/functions/v1/crm-api/webhook/meta` and the verify token to the same phrase. Subscribe the Page to `messages`, `messaging_postbacks` and `message_echoes`.
 4. Development mode lets app admins and testers message the Page. Messaging real customers needs Meta app review (`pages_messaging`, and the Human Agent feature for the 7-day window).
 
-Text replies only for now. Facebook posting and attachments are not connected.
+Agents can attach up to 5 files per reply (5 MB each, 10 MB total). Files you send are kept in the private `crm-chat-files` storage bucket so the chat can show them. Each chat shows a live countdown of the reply window. Facebook posting is not connected.

@@ -205,7 +205,7 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
     try { return await saveConvo(db, decodeURIComponent(p[1]), body); } catch (e) { throw new HttpError(400, (e as Error).message); }
   },
   async 'POST /conversations/:id/messages'({ u, p, body }) {
-    try { return await sendReply(db, decodeURIComponent(p[1]), body.text, u.name); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    try { return await sendReply(db, decodeURIComponent(p[1]), body.text, u.name, body.attachments); } catch (e) { throw new HttpError(400, (e as Error).message); }
   },
   // ---------- posts: not connected yet ----------
   async 'PUT /posts/:id'() { throw new HttpError(501, 'Facebook posting is not connected to this backend yet.'); },
