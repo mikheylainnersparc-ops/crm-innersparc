@@ -523,3 +523,7 @@ tr.on { background: color-mix(in srgb, var(--navy) 8%, transparent); }
 /* big numbers never leave their card */
 .kpi { min-width: 0; overflow: hidden; }
 .kpi .value { white-space: nowrap; }
+
+/* Inbox: reply window pill and human-agent notice */
+.ib-chat-head small .badge { margin-left: 4px; vertical-align: 1px; }
+.ib-ro-msg.ib-agent { background: color-mix(in srgb, var(--amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 40%, transparent); }

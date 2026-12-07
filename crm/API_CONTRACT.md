@@ -71,3 +71,9 @@ Google Analytics on the admin dashboard still shows sample numbers: feed it from
 
 ## Supabase implementation
 The `crm-api` Edge Function implements every route in `js/config.js > endpoints` plus `/auth/*`, `/support/messages` and `/admin/*`. Conversations and posts return 501 until a Facebook source is connected. `PUT /emails/:id` may return `{id, notice}`; the UI shows `notice` as the toast.
+
+## Messenger (Supabase backend)
+- `GET /conversations` -> `{ convos, pages, connected }`. A convo is `{ id, pageId, name, unread, leadId, profileLink, lastCustomerAt, messages: [{ id, from: 'me'|'them', text, at, by }] }`.
+- `PUT /conversations/:id` accepts `unread`, `profileLink`, `leadId`.
+- `POST /conversations/:id/messages` body `{ text }`. Sent as a normal reply within 24 h of `lastCustomerAt`, with the `HUMAN_AGENT` tag from 24 h to 7 days, rejected after 7 days.
+- `GET|POST /webhook/meta` is called by Meta (no session; the request signature is checked with `META_APP_SECRET`).

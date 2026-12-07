@@ -4,6 +4,7 @@
 // Routes match js/config.js > endpoints, so the front end only needs mode:'rest' and the base URL.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { listTables, queryData } from './data.ts';
+import { listConvos, metaWebhook, saveConvo, sendReply } from './meta.ts';
 import { previewArchive, storageStats, transferChunk } from './storage.ts';
 import { AS_STEPS, day, fixStage, fromCase, fromLead, fromTask, isTrue, norm, num, same, signToken, toActivity, toAdmin, toAgentDir, toCampaign, toCase, toLead, toReport, toTask, verifyToken } from './map.ts';
 
@@ -99,7 +100,7 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
         const last = [...thread].reverse().find(x => x.from === 'them');
         return { id: t['Thread ID'], client: t['Lead Name'] || t['Client Email'], email: t['Client Email'], leadId: t['Lead ID'] || '', repliedTo: t['Subject'] || '', lastMessage: last ? last.text : '', lastReply: t['Last Client Reply At'], thread };
       }),
-      posts: [], convos: [], pages: [],   // Facebook conversations and posts are not stored in these tables yet
+      posts: [], ...await listConvos(db, 60).catch(() => ({ convos: [], pages: [] })),   // Facebook posting is not connected yet
     };
   },
 
@@ -198,10 +199,15 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
     return rows.filter((r: any) => r.Question && r.Response).map((r: any) => ({ q: r.Question, a: r.Response, cat: String(r.Category || '').replace(/^[^A-Za-z]+/, '') }));
   },
 
-  // ---------- messenger / posts: not connected yet ----------
-  async 'GET /conversations'() { return { convos: [], pages: [] }; },
-  async 'PUT /conversations/:id'() { throw new HttpError(501, 'Messenger is not connected to this backend yet.'); },
-  async 'POST /conversations/:id/messages'() { throw new HttpError(501, 'Messenger is not connected to this backend yet.'); },
+  // ---------- Messenger (direct to Meta; see meta.ts) ----------
+  async 'GET /conversations'() { return await listConvos(db); },
+  async 'PUT /conversations/:id'({ p, body }) {
+    try { return await saveConvo(db, decodeURIComponent(p[1]), body); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  },
+  async 'POST /conversations/:id/messages'({ u, p, body }) {
+    try { return await sendReply(db, decodeURIComponent(p[1]), body.text, u.name); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  },
+  // ---------- posts: not connected yet ----------
   async 'PUT /posts/:id'() { throw new HttpError(501, 'Facebook posting is not connected to this backend yet.'); },
   async 'DELETE /posts/:id'() { throw new HttpError(501, 'Facebook posting is not connected to this backend yet.'); },
 
@@ -325,6 +331,7 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   try {
     const url = new URL(req.url), path = url.pathname.replace(/^.*\/crm-api/, '') || '/';
+    if (path === '/webhook/meta') return await metaWebhook(req, db);   // Meta calls this directly; it is checked by signature, not by login
     const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await req.json().catch(() => ({}));
     const pub = await publicRoute(req.method, path, body); if (pub) return pub;
     const u = await userFrom(req);

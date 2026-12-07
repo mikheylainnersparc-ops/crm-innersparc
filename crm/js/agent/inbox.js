@@ -13,8 +13,14 @@ const IB_EMOJI = ['😀', '😊', '😍', '👍', '🙏', '🎉', '🏠', '🔑'
 
 const lastMsg = c => c.messages[c.messages.length - 1] || { text: '', at: '', from: 'them' };
 const pageName = id => (S.pages.find(p => p.id === id) || {}).name || 'Page';
-const lastCustomerAt = c => { for (let i = c.messages.length - 1; i >= 0; i--) if (c.messages[i].from === 'them') return new Date(c.messages[i].at).getTime(); return 0; };
-const within24 = c => Date.now() - lastCustomerAt(c) < DAY;
+const lastCustomerAt = c => { if (c.lastCustomerAt) return Date.parse(c.lastCustomerAt) || 0; for (let i = c.messages.length - 1; i >= 0; i--) if (c.messages[i].from === 'them') return new Date(c.messages[i].at).getTime(); return 0; };
+// Meta's rules: 24 hours to reply after the customer's last message, then 7 days for a human agent to answer support questions.
+const WEEK = 7 * DAY;
+const winState = c => { const t = lastCustomerAt(c); if (!t) return { mode: 'closed' }; const age = Date.now() - t; return age < DAY ? { mode: 'open', left: DAY - age } : age < WEEK ? { mode: 'agent', left: WEEK - age } : { mode: 'closed' }; };
+const leftText = ms => ms >= DAY ? `${Math.floor(ms / DAY)}d ${Math.floor(ms % DAY / 36e5)}h` : ms >= 36e5 ? `${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m` : `${Math.max(1, Math.ceil(ms / 6e4))}m`;
+const within24 = c => winState(c).mode === 'open';
+const IB_REAL = () => !window.CRM_CONFIG || window.CRM_CONFIG.mode !== 'demo';   // attachments are only simulated in demo mode
+function winPill(c) { const w = winState(c); return w.mode === 'open' ? `<span class="badge green">Reply window · ${leftText(w.left)} left</span>` : w.mode === 'agent' ? `<span class="badge amber">Human agent window · ${leftText(w.left)} left</span>` : `<span class="badge red">Reply window closed</span>`; }
 const stamp = ts => { const d = new Date(ts); return `${d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} · ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}`; };
 const shortDate = ts => new Date(ts).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
@@ -71,17 +77,18 @@ function renderChat() {
     $('#ibChat').innerHTML = `<div class="empty ib-empty"><span class="em-ic">${ic('chat', 22)}</span><b>Select a conversation</b>Choose a chat on the left to read and reply.</div>`;
     $('#ibInfo').innerHTML = ''; return;
   }
-  const pg = pageName(c.pageId), open = within24(c);
+  const pg = pageName(c.pageId), win = winState(c);
   const body = c.messages.map(m => `<div class="ib-msg ${m.from}"><span class="ib-who">${esc(m.from === 'me' ? (m.page || pg) : c.name)}</span>
     <div class="ib-bub">${m.text ? `<p>${esc(m.text)}</p>` : ''}${(m.attachments || []).map(a => `<span class="ib-att">${ic('doc', 13)} ${esc(a.name)} <small>${kb(a.size)}</small></span>`).join('')}</div>
     <small class="ib-time">${esc(stamp(m.at))}</small></div>`).join('');
   const prevScroll = $('#ibThread');
   const keepText = $('#ibText') ? $('#ibText').value : '';
   $('#ibChat').innerHTML = `<div class="ib-chat-head"><button class="icon-btn only-sm" data-action="ib-back" aria-label="Back to conversations" data-ic="chevL" data-s="18"></button>
-      <span class="avatar">${esc(initials(c.name))}</span><div><b>${esc(c.name)}</b><small class="muted">${esc(pg)}</small></div>
+      <span class="avatar">${esc(initials(c.name))}</span><div><b>${esc(c.name)}</b><small class="muted">${esc(pg)} · ${winPill(c)}</small></div>
       <button class="btn sm ib-info-btn" data-action="ib-info">Details</button></div>
     <div class="ib-thread" id="ibThread" tabindex="0" aria-label="Messages">${body}</div>
-    ${open ? composerHTML(c, pg) : `<div class="ib-ro"><div class="ib-ro-msg">No customer message found within 24 hours. Read-only in this CRM. <a href="${IB_META_URL}" target="_blank" rel="noopener">Open in Meta Inbox ↗</a></div></div>`}`;
+    ${win.mode === 'closed' ? `<div class="ib-ro"><div class="ib-ro-msg">The 7-day reply window has closed${lastCustomerAt(c) ? ' (the customer last wrote on ' + esc(shortDate(lastCustomerAt(c))) + ')' : ''}. This chat stays here to read, but Facebook does not allow more replies. Contact the customer by phone or email from the lead record, or wait for them to message again.</div></div>`
+      : (win.mode === 'agent' ? `<div class="ib-ro"><div class="ib-ro-msg ib-agent">It has been more than 24 hours since the customer wrote. You can still send a support reply for <b>${leftText(win.left)}</b>. Facebook only allows personal replies here, not promotions or automated messages.</div></div>` : '') + composerHTML(c, pg)}`;
   hydrateIcons($('#ibChat'));
   if ($('#ibText') && keepText) $('#ibText').value = keepText;
   const th = $('#ibThread'); th.scrollTop = th.scrollHeight;
@@ -92,12 +99,12 @@ function composerHTML(c, pg) {
   return `<form class="ib-composer" id="ibForm" data-id="${esc(c.id)}" novalidate>
     ${IB.files.length ? `<div class="ib-files">${IB.files.map((f, i) => `<span class="chip">${esc(f.name)} <small>${kb(f.size)}</small><button type="button" data-action="ib-file-x" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join('')}</div>` : ''}
     <textarea id="ibText" class="input" name="text" rows="2" maxlength="${IB_LIMITS.chars}" placeholder="Reply as ${esc(pg)}" aria-label="Reply as ${esc(pg)}"></textarea>
-    <div class="ib-bar"><button type="button" class="icon-btn" data-action="ib-attach" aria-label="Attach files" data-tip="Attach files" data-ic="plus" data-s="18"></button>
+    <div class="ib-bar">${IB_REAL() ? '' : `<button type="button" class="icon-btn" data-action="ib-attach" aria-label="Attach files" data-tip="Attach files" data-ic="plus" data-s="18"></button>`}
       <span class="ib-emoji-wrap"><button type="button" class="icon-btn" data-action="ib-emoji" aria-label="Insert emoji" aria-expanded="${IB.emoji}">😊</button>
       ${IB.emoji ? `<div class="ib-emoji" role="listbox">${IB_EMOJI.map(e => `<button type="button" data-action="ib-pick" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>` : ''}</span>
       <input type="file" id="ibFileIn" multiple hidden>
       <span class="grow"></span><button class="icon-btn ib-send" type="submit" aria-label="Send reply" data-ic="send" data-s="18"></button></div>
-    <div class="ib-foot"><small class="muted">Up to ${IB_LIMITS.files} attachments · 10 MB each, 20 MB total · Shift+Enter for a new line.</small><small class="muted" id="ibCtr">0 / 2,000</small></div></form>`;
+    <div class="ib-foot"><small class="muted">${IB_REAL() ? 'Text replies only for now' : `Up to ${IB_LIMITS.files} attachments · 10 MB each, 20 MB total`} · Shift+Enter for a new line.</small><small class="muted" id="ibCtr">0 / 2,000</small></div></form>`;
 }
 
 function updateCounter() { const t = $('#ibText'), c = $('#ibCtr'); if (t && c) c.textContent = `${t.value.length.toLocaleString()} / ${IB_LIMITS.chars.toLocaleString()}`; }
@@ -127,8 +134,18 @@ function openConv(id) {
   renderInbox(); renderChrome();
 }
 
-async function ibRefresh() {
+const ibSig = list => list.map(c => c.id + ':' + c.unread + ':' + (c.messages.length ? c.messages[c.messages.length - 1].id : '')).join('|');
+async function ibRefresh(silent) {
   const b = $('#ibRefresh'); if (!b || b.disabled) return;
+  if (silent === true) {   // background check: only redraw when something changed, and never while someone is typing
+    try {
+      const r = await api.loadConvos({}), list = Array.isArray(r) ? r : (r && r.convos) || [];
+      if (UI.route === 'inbox' && ibSig(list) !== ibSig(S.convos) && !(document.activeElement && document.activeElement.id === 'ibText' && $('#ibText').value)) {
+        S.convos = list; if (r && r.pages) S.pages = r.pages; renderInbox(); renderChrome();
+      }
+    } catch { /* try again next time */ }
+    return;
+  }
   b.disabled = true; IB.note = 'Refreshing messages…'; $('#ibStatus').textContent = IB.note;
   try {
     const r = await api.loadConvos(IB.page ? { page: IB.page } : {});
@@ -161,7 +178,7 @@ async function sendReply(form) {
   const c = S.convos.find(x => x.id === form.dataset.id); if (!c) return;
   const text = form.elements.text.value.trim(), files = IB.files.slice();
   if (!text && !files.length) return;
-  if (!within24(c)) { toast('This chat is read-only: the 24-hour reply window has closed.', { error: true }); return; }
+  if (winState(c).mode === 'closed') { toast('This chat is read-only: the 7-day reply window has closed.', { error: true }); return; }
   const btn = $('.ib-send', form); btn.disabled = true;
   try {
     if (!c.leadId && !IS_ADMIN) await convoToLead(c.id, true).catch(() => { throw new Error('Could not claim the lead.'); });
@@ -216,12 +233,15 @@ document.addEventListener('click', e => { if (IB.emoji && !e.target.closest('.ib
 registerRoute({ id: 'inbox', label: 'Messenger Inbox', icon: 'chat', build: buildInbox, render: renderInbox, ready: '#ibList', onEnter: () => { IB.sel = ''; IB.files = []; IB.emoji = false; IB.note = ''; },
   badge: () => S.convos.filter(c => c.unread).length, badgeTip: 'Unread chats' });
 
+// New messages arrive without pressing Refresh: check every 15 seconds while this screen is open.
+setInterval(() => { if (UI.route === 'inbox' && !document.hidden) ibRefresh(true); }, 15000);
+
 // Click actions: any element with data-action="<key>" calls the matching function.
 Object.assign(ACTIONS, {
   'ib-open': el => openConv(el.dataset.id),
   'ib-back': () => { IB.sel = ''; renderInbox(); },
   'ib-info': () => { IB.info = !IB.info; $('#ibWrap').classList.toggle('show-info', IB.info); },
-  'ib-refresh': () => ibRefresh(),
+  'ib-refresh': () => ibRefresh(false),
   'ib-attach': () => $('#ibFileIn').click(),
   'ib-file-x': el => { IB.files.splice(+el.dataset.i, 1); renderChat(); },
   'ib-emoji': () => { IB.emoji = !IB.emoji; renderChat(); },

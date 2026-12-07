@@ -63,3 +63,16 @@ Admin > **Database & Storage** shows how much of the live database is used and m
 3. Choose a retention cutoff, **Preview eligible records**, tick the tables, then **Transfer**.
 
 Safety: each batch is copied to the spreadsheet, the spreadsheet reports how many of those rows it now holds, and only a full match deletes them from Supabase. Only these tables can be moved: Chat_Leads, Leads, Page_Message_Leads, Landing_Page_Leads, Aftersales-DST, Buyer Follow-up Log, Email Open Log, Lead_Assignment_History, Support Reports. Every transfer is logged in `crm_archive_log`. If your Google Sheet sync reads these tables, make sure it will not re-import the rows.
+
+## Messenger Inbox (direct to Meta)
+Messages from your Facebook Page are stored in Supabase (`crm_conversations`, `crm_messages`) and shown in the Messenger Inbox, so chats never disappear from the CRM. Agent replies are sent as the Page through Meta's Send API.
+
+Reply rules (Meta's, enforced by `crm-api`): within 24 hours of the customer's last message any reply is allowed; up to 7 days later a human agent can still answer with Meta's `HUMAN_AGENT` tag; after 7 days the chat is read-only.
+
+Setup:
+1. Create a Meta app (developers.facebook.com) with the Messenger product and add your Page. Generate the Page access token.
+2. In Supabase > Edge Functions > Secrets add `META_PAGE_TOKEN`, `META_APP_SECRET`, `META_VERIFY_TOKEN` (any phrase you choose). Optional: `META_GRAPH_VERSION` (default v23.0).
+3. In Meta app > Messenger > Webhooks set the callback URL to `https://<project>.supabase.co/functions/v1/crm-api/webhook/meta` and the verify token to the same phrase. Subscribe the Page to `messages`, `messaging_postbacks` and `message_echoes`.
+4. Development mode lets app admins and testers message the Page. Messaging real customers needs Meta app review (`pages_messaging`, and the Human Agent feature for the 7-day window).
+
+Text replies only for now. Facebook posting and attachments are not connected.
