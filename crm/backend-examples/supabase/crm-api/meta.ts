@@ -49,6 +49,25 @@ async function store(db: any, p: { pageId: string; psid: string; mid: string; fr
   if (Object.keys(patch).length) must(await db.from('crm_conversations').update(patch).eq('id', id));
 }
 
+
+// Templates (cards, button messages) sent by the Page's other tools arrive as a bare "template" attachment. Rebuild readable text from the payload, or ask Facebook for the message text.
+const quickText = (q: any) => Array.isArray(q) && q.length ? '\n\n' + q.map((x: any) => '[ ' + (x.title || x.payload || '') + ' ]').join('  ') : '';
+async function templateText(pl: any, mid: string) {
+  const lines: string[] = [];
+  const btns = (b: any) => (b || []).forEach((x: any) => x && x.title && lines.push('[ ' + x.title + ' ]'));
+  if (pl) {
+    if (pl.text) lines.push(String(pl.text));
+    for (const e of pl.elements || []) { if (e.title) lines.push(String(e.title)); if (e.subtitle) lines.push(String(e.subtitle)); btns(e.buttons); }
+    btns(pl.buttons);
+  }
+  if (lines.length) return lines.join('\n');
+  try {   // fallback: ask Facebook for the stored message
+    const r = await fetch(`${GRAPH()}/${encodeURIComponent(mid)}?fields=message`, { headers: auth() });
+    if (r.ok) { const j = await r.json(); if (j.message) return String(j.message); }
+  } catch { /* fall through */ }
+  return '[Template message]';
+}
+
 export async function metaWebhook(req: Request, db: any): Promise<Response> {
   const text = (s: string, status = 200) => new Response(s, { status, headers: { 'Content-Type': 'text/plain' } });
   if (req.method === 'GET') {   // Meta's one-time check when you save the webhook URL
@@ -67,8 +86,12 @@ export async function metaWebhook(req: Request, db: any): Promise<Response> {
       const m = ev.message || (ev.postback ? { mid: 'pb_' + ev.sender.id + '_' + ev.timestamp, text: ev.postback.title || ev.postback.payload || '' } : null);
       if (!m) continue;   // delivery and read receipts are ignored
       const echo = !!m.is_echo, pageId = String(echo ? ev.sender.id : ev.recipient.id), psid = String(echo ? ev.recipient.id : ev.sender.id);
-      const atts = (m.attachments || []).map((a: any) => ({ name: a.type || 'file', type: a.type || '', url: a.payload && a.payload.url || '' }));
-      await store(db, { pageId, psid, mid: String(m.mid), from: echo ? 'me' : 'them', text: String(m.text || '').slice(0, 4000), attachments: atts, at: new Date(ev.timestamp || Date.now()).toISOString() });
+      const atts = (m.attachments || []).filter((a: any) => a.type !== 'template').map((a: any) => ({ name: a.type || 'file', type: a.type || '', url: a.payload && a.payload.url || '' }));
+      let msgText = String(m.text || '');
+      const tpl = (m.attachments || []).find((a: any) => a.type === 'template');
+      if (tpl && !msgText) msgText = await templateText(tpl.payload, String(m.mid)) + quickText(m.quick_replies);
+      else if (msgText && m.quick_replies) msgText += quickText(m.quick_replies);
+      await store(db, { pageId, psid, mid: String(m.mid), from: echo ? 'me' : 'them', text: msgText.slice(0, 4000), attachments: atts, at: new Date(ev.timestamp || Date.now()).toISOString() });
     }
   } catch (e) { console.error('meta webhook', e); return text('Error', 500); }   // Meta retries; saving is idempotent
   return text('ok');

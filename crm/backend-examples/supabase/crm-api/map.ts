@@ -31,6 +31,20 @@ export function fromLead(l: any) {
 
 export const toActivity = (a: any) => ({ id: a.id, type: a.type || 'Other', text: a.description || '', at: a.createdAt || a.db_created_at || '' });
 
+// ---- recruitment: people applying to become agents (table crm_recruits) ----
+export const RECRUIT_STAGES = ['New Applicant', 'Contacted', 'Interview', 'Training', 'Onboarded', 'Not Proceeding'];
+export const toRecruit = (r: any) => ({
+  id: r.id, name: r.name, phone: r.phone, email: r.email, area: r.area, experience: r.experience, source: r.source, stage: r.stage, recruiter: r.recruiter,
+  followUpDate: r.follow_up_date || '', notes: r.notes, createdAt: r.created_at, lastActivityAt: r.last_activity_at, activities: r.activities || [],
+});
+// Only the fields that were sent; never id, recruiter or timestamps.
+export function fromRecruit(b: any) {
+  const o: Record<string, unknown> = {}, max: Record<string, number> = { name: 80, phone: 30, email: 120, area: 80, experience: 60, source: 60, stage: 40, notes: 2000 };
+  for (const k of Object.keys(max)) if (b[k] !== undefined) o[k] = String(b[k] ?? '').trim().slice(0, max[k]);
+  if (b.followUpDate !== undefined) o.follow_up_date = day(b.followUpDate) || null;
+  return o;
+}
+
 export function toCase(r: any) {
   const steps: any[] = [];
   for (let i = 1; i <= AS_STEPS; i++) {

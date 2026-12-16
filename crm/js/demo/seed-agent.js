@@ -19,6 +19,25 @@ function seedCases() {
   ];
 }
 
+function seedRecruits() {
+  const now = Date.now(), at = d => new Date(now - d * DAY).toISOString(), me = 'Mikheyla Mago', E = RECRUIT_EXPERIENCE;
+  return [
+    ['Liza Manalo', 'New Applicant', E[0], 'Imus, Cavite', 'Facebook Page', me, .2, 0],
+    ['Ramon Ilagan', 'New Applicant', E[1], 'Bacoor, Cavite', 'Job post', me, 1, 1],
+    ['Tess Alcantara', 'New Applicant', E[0], 'Tanza, Cavite', 'Walk-in', 'Erwin Baguioan', 2, 2],
+    ['Noel Pascua', 'Contacted', E[2], 'General Trias, Cavite', 'Referral', me, 3, -2],
+    ['Irene Salonga', 'Contacted', E[1], 'Dasmariñas, Cavite', 'Facebook Page', 'Leniza Pasion', 2, 1],
+    ['Dennis Roque', 'Interview', E[2], 'Las Piñas', 'Referral', me, 1, 3],
+    ['Mylene Ocampo', 'Interview', E[0], 'Kawit, Cavite', 'Event', 'Erwin Baguioan', 5, -1],
+    ['Arvin Tolentino', 'Training', E[1], 'Imus, Cavite', 'Job post', me, 2, 4],
+    ['Cherry Magno', 'Onboarded', E[3], 'Silang, Cavite', 'Referral', me, 8, null],
+    ['Bong Evangelista', 'Not Proceeding', E[0], 'Cavite City', 'Facebook Page', me, 12, null]
+  ].map(([name, stage, experience, area, source, recruiter, ago, follow], i) => ({
+    id: 'R' + (100 + i), name, stage, experience, area, source, recruiter, phone: '0917555' + (1000 + i * 37), email: name.toLowerCase().replace(/[^a-z]/g, '') + '@example.com',
+    followUpDate: follow === null ? '' : iso(now + follow * DAY), notes: '', createdAt: at(ago + 4), lastActivityAt: at(ago), activities: [{ id: 'AR' + i, type: 'System', text: 'Recruit added', at: at(ago + 4) }]
+  }));
+}
+
 function seedComms() {
   const now = Date.now(), at = h => new Date(now - h * 36e5).toISOString();
   const cv = (id, pageId, name, leadId, unread, msgs) => ({ id, pageId, name, channel: 'Messenger', profileLink: '', leadId, unread, messages: msgs.map(([from, text, h], i) => ({ id: id + '-' + i, from, text, at: at(h) })) });

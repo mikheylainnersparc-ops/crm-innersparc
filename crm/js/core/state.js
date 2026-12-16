@@ -5,7 +5,7 @@
 
 // Everything the screens show lives in S. The backend fills it through api.load().
 // Collections are listed once here so a new feature only needs to add its key.
-const COLLECTIONS = ['leads', 'unassigned', 'tasks', 'cases', 'posts', 'convos', 'pages', 'emails', 'replies', 'agents', 'agentsDir', 'admins', 'reports'];
+const COLLECTIONS = ['leads', 'unassigned', 'tasks', 'cases', 'posts', 'convos', 'pages', 'emails', 'replies', 'agents', 'agentsDir', 'admins', 'reports', 'recruits'];
 const S = { me: { name: 'Agent', role: 'Agent' }, unassignedCount: 0, loaded: false };
 COLLECTIONS.forEach(k => { S[k] = []; });
 const UI = { route: 'dashboard', drawer: null, lastFocus: null, tip: 0, agendaFilter: 'all', attnFilter: 'all', showAllUpcoming: false };

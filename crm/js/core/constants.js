@@ -11,6 +11,19 @@ const ALL_STAGES = [...STAGES, LOST];
 
 const STAGE_COLOR = { 'Inquiry Stage': '#2a2f94', 'Qualifying Stage': '#5a60b8', 'Presentation Stage': '#ee8a2c', 'Site Tour': '#4f9a63', 'Closed Sales': '#1c8a4f', 'Closed Lost': '#d23f57' };
 
+// Recruitment funnel (people applying to become agents). Keep the names in sync with map.ts and the crm_recruits table.
+const RECRUIT_STAGES = ['New Applicant', 'Contacted', 'Interview', 'Training', 'Onboarded'];
+
+const RECRUIT_LOST = 'Not Proceeding';
+
+const ALL_RECRUIT_STAGES = [...RECRUIT_STAGES, RECRUIT_LOST];
+
+const RECRUIT_COLOR = { 'New Applicant': '#2a2f94', 'Contacted': '#5a60b8', 'Interview': '#ee8a2c', 'Training': '#4f9a63', 'Onboarded': '#1c8a4f', 'Not Proceeding': '#d23f57' };
+
+const RECRUIT_SOURCES = ['Facebook Page', 'Referral', 'Job post', 'Event', 'Walk-in', 'Website', 'Other'];
+
+const RECRUIT_EXPERIENCE = ['No experience', 'Sales, not real estate', 'Real estate agent', 'Licensed broker'];
+
 const TEMPS = ['Hot', 'Warm', 'Cold'];
 
 const TEMP_COLOR = { Hot: 'var(--hot)', Warm: 'var(--warm)', Cold: 'var(--cold)' };

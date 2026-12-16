@@ -22,6 +22,8 @@ const api = {
   activities: id => call('getLeadActivities', { id }),
   claimLead: id => call('claimLead', { id }),
   requestTransfer: (id, to, reason) => call('requestTransfer', { id, body: { to, reason } }),
+  // Recruitment: creates the recruit when the id is new, otherwise changes only the fields sent
+  saveRecruit: (id, fields, activity) => call('saveRecruit', { id, body: fields, activity: activity || undefined }),
   // Calendar and aftersales
   saveTask: t => call('saveTask', { id: t.id, body: t }),
   deleteTask: id => call('deleteTask', { id }),

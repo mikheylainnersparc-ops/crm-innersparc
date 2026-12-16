@@ -18,6 +18,7 @@ function demoDb() {
   if (!d) d = seedDemo();
   if (!d.cases) d.cases = seedCases();
   if (!d.convos || !d.pages) Object.assign(d, seedComms());
+  if (!d.recruits) d.recruits = seedRecruits();
   if (!d.profiles) d.profiles = {};
   if (!d.agentsDir) Object.assign(d, seedAdmin());
   store.write(d);

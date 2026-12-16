@@ -34,7 +34,7 @@ function buildDashboard() {
         <section class="card" aria-labelledby="ph"><div class="card-head" style="margin-bottom:10px"><div><h2 id="ph">Lead pool</h2><p class="sub">Not included in your totals.</p></div><span class="scope-tag org">Organization-wide</span></div><div id="pool"></div></section>
       </div>
     </div>
-    <div id="dashWidgets"></div>
+    <div class="dash" id="dashWidgets"></div>
     <section class="card" aria-labelledby="rh"><div class="card-head"><div><h2 id="rh">Recent activity</h2><p class="sub">Latest actions across your leads.</p></div></div><div class="feed feed-cols" id="feed"></div></section>
   </div>`;
   if (!S.loaded) skelDash();
@@ -110,16 +110,24 @@ function renderAttention(all) {
 
 /* funnel + temperature + pool */
 
-function renderFunnel(m) {
+// Draws a funnel with its table. Used for sales and recruitment. `value` (pesos per stage) is optional.
+function funnelHTML({ stages, lost, colors, count, value, noun, to }) {
   const widths = [100, 88, 76, 64, 52];
-  const conv = i => i === 0 ? '—' : m.reached[i - 1] ? Math.round(m.reached[i] / m.reached[i - 1] * 100) + '%' : '—';
-  $('#funnel').innerHTML = `<div class="funnel-grid">
-    <div class="funnel">${STAGES.map((s, i) => `<button class="f-stage" style="--w:${widths[i]}%;--c:${STAGE_COLOR[s]};--i:${i}" data-action="go" data-to="leads?stage=${encodeURIComponent(s)}" aria-label="${esc(s)}: ${m.count[s]} leads. View leads"><span>${esc(s.replace(' Stage', ''))}</span><b>${m.count[s]}</b></button>`).join('')}</div>
-    <table class="ftable"><thead><tr><th>Stage</th><th>Leads</th><th>Value</th><th><span data-tip="Share of leads that reached this stage compared with the previous one">Conv.</span></th></tr></thead><tbody>
-      ${STAGES.map((s, i) => `<tr class="frow" style="--c:${STAGE_COLOR[s]}" data-action="go" data-to="leads?stage=${encodeURIComponent(s)}" tabindex="0"><td>${esc(s)}</td><td>${m.count[s]}</td><td>${pesoShort(m.value[s])}</td><td class="conv">${conv(i)}</td></tr>`).join('')}
-      <tr class="frow lost" style="--c:${STAGE_COLOR[LOST]}" data-action="go" data-to="leads?stage=${encodeURIComponent(LOST)}" tabindex="0"><td>${LOST}</td><td>${m.count[LOST]}</td><td>${pesoShort(m.value[LOST])}</td><td class="conv">—</td></tr>
-    </tbody></table></div>
-    <p class="tip-line"><b>Tip:</b> ${esc(TIPS[UI.tip % TIPS.length])}</p>`;
+  // "reached" = in this stage or any later active stage. Drives conversion %.
+  const reached = stages.map((s, i) => stages.slice(i).reduce((t, x) => t + count[x], 0));
+  const conv = i => i && reached[i - 1] ? Math.round(reached[i] / reached[i - 1] * 100) + '%' : '—';
+  const row = (s, cv, cls = '') => `<tr class="frow ${cls}" style="--c:${colors[s]}" data-action="go" data-to="${esc(to(s))}" tabindex="0"><td>${esc(s)}</td><td>${count[s]}</td>${value ? `<td>${pesoShort(value[s])}</td>` : ''}<td class="conv">${cv}</td></tr>`;
+  return `<div class="funnel-grid">
+    <div class="funnel">${stages.map((s, i) => `<button class="f-stage" style="--w:${widths[i]}%;--c:${colors[s]};--i:${i}" data-action="go" data-to="${esc(to(s))}" aria-label="${esc(s)}: ${plural(count[s], noun)}. View ${noun}s"><span>${esc(s.replace(' Stage', ''))}</span><b>${count[s]}</b></button>`).join('')}</div>
+    <table class="ftable"><thead><tr><th>Stage</th><th>${noun[0].toUpperCase() + noun.slice(1)}s</th>${value ? '<th>Value</th>' : ''}<th><span data-tip="Share of ${noun}s that reached this stage compared with the previous one">Conv.</span></th></tr></thead><tbody>
+      ${stages.map((s, i) => row(s, conv(i))).join('')}
+      ${row(lost, '—', 'lost')}
+    </tbody></table></div>`;
+}
+
+function renderFunnel(m) {
+  $('#funnel').innerHTML = funnelHTML({ stages: STAGES, lost: LOST, colors: STAGE_COLOR, count: m.count, value: m.value, noun: 'lead', to: s => 'leads?stage=' + encodeURIComponent(s) })
+    + `<p class="tip-line"><b>Tip:</b> ${esc(TIPS[UI.tip % TIPS.length])}</p>`;
 }
 
 function renderTemps(m) {
@@ -146,12 +154,10 @@ function metrics() {
   const due = L.filter(l => isOpen(l) && l.followUpDate && dayDiff(l.followUpDate) <= 0);
   const overdue = due.filter(l => dayDiff(l.followUpDate) < 0);
   const count = Object.fromEntries(ALL_STAGES.map(s => [s, L.filter(l => l.stage === s).length]));
-  // "reached" = in this stage or any later active stage. Drives conversion %.
-  const reached = STAGES.map((s, i) => STAGES.slice(i).reduce((t, x) => t + count[x], 0));
   return {
     total: L.length, week: L.filter(l => daysSince(l.createdAt) < 7).length,
     projected: sum(live), projectedComm: sum(live) * COMMISSION_RATE, wonValue: sum(won), wonComm: sum(won) * COMMISSION_RATE,
-    due, overdue, conv: L.length ? Math.round(won.length / L.length * 100) : 0, count, reached,
+    due, overdue, conv: L.length ? Math.round(won.length / L.length * 100) : 0, count,
     value: Object.fromEntries(ALL_STAGES.map(s => [s, sum(L.filter(l => l.stage === s))])),
     temp: Object.fromEntries(TEMPS.map(t => [t, L.filter(l => isOpen(l) && l.temperature === t).length])),
     openCount: L.filter(isOpen).length

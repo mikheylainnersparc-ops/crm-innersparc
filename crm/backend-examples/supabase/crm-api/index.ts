@@ -6,7 +6,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { listTables, queryData } from './data.ts';
 import { listConvos, metaWebhook, saveConvo, sendReply } from './meta.ts';
 import { previewArchive, storageStats, transferChunk } from './storage.ts';
-import { AS_STEPS, day, fixStage, fromCase, fromLead, fromTask, isTrue, norm, num, same, signToken, toActivity, toAdmin, toAgentDir, toCampaign, toCase, toLead, toReport, toTask, verifyToken } from './map.ts';
+import { AS_STEPS, RECRUIT_STAGES, day, fixStage, fromCase, fromLead, fromRecruit, fromTask, isTrue, norm, num, same, signToken, toActivity, toAdmin, toAgentDir, toCampaign, toCase, toLead, toRecruit, toReport, toTask, verifyToken } from './map.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!, KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const db = createClient(URL_, KEY, { auth: { persistSession: false } });
@@ -71,7 +71,7 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
     const al = await aliases(u), isAdmin = u.role === 'Admin';
     let leadQ = db.from('GMerged_Leads').select(LEAD_COLS).order('createdAt', { ascending: false }).limit(5000);
     leadQ = isAdmin ? leadQ.not('agent', 'is', null).neq('agent', '').neq('agent', 'Unassigned') : leadQ.in('agent', al);
-    const [leads, pool, poolN, tasks, cases, accounts, camps, threads] = await Promise.all([
+    const [leads, pool, poolN, tasks, cases, accounts, camps, threads, recruits] = await Promise.all([
       leadQ,
       db.from('GMerged_Leads').select(LEAD_COLS).or(POOL_FILTER).order('createdAt', { ascending: false }).limit(100),
       db.from('GMerged_Leads').select('id', { count: 'exact', head: true }).or(POOL_FILTER),
@@ -80,6 +80,7 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
       db.from('Agent_Accounts').select('name,email,status').order('name'),
       isAdmin ? db.from('Email Campaigns').select('*').order('Created At', { ascending: false }).limit(200) : db.from('Email Campaigns').select('*').ilike('Created By', like(u.email)).order('Created At', { ascending: false }).limit(200),
       isAdmin ? db.from('Client Email Threads').select('*').order('Last Client Reply At', { ascending: false }).limit(200) : db.from('Client Email Threads').select('*').ilike('Agent Email', like(u.email)).order('Last Client Reply At', { ascending: false }).limit(200),
+      (isAdmin ? db.from('crm_recruits').select('*') : db.from('crm_recruits').select('*').eq('recruiter_email', norm(u.email))).order('last_activity_at', { ascending: false }).limit(1000),
     ]);
     const campRows = must(camps) || [], ids = campRows.map((c: any) => c['Campaign ID']);
     const sends = ids.length ? must(await db.from('Email Send Log').select('"Campaign ID","Opened At"').in('Campaign ID', ids)) : [];
@@ -91,7 +92,7 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
       me: await me(u),
       leads: (must(leads) || []).map(toLead),
       unassigned: (must(pool) || []).map(toLead), unassignedCount: poolN.count || 0,
-      tasks: (must(tasks) || []).map(toTask), cases: (must(cases) || []).map(toCase),
+      tasks: (must(tasks) || []).map(toTask), cases: (must(cases) || []).map(toCase), recruits: (must(recruits) || []).map(toRecruit),
       agents: (must(accounts) || []).filter((a: any) => !BLOCKED.test(a.status || '')).map((a: any) => ({ name: (a.name || '').trim(), email: a.email })),
       emails: campRows.map((r: any) => ({ ...toCampaign(r), opened: opened[r['Campaign ID']] || 0 })),
       replies: thr.map((t: any) => {
@@ -150,6 +151,31 @@ const handlers: Record<string, (c: { u: User; p: RegExpMatchArray; body: any; q:
     if (!dest) throw new HttpError(400, 'That agent was not found.');
     must(await db.from('Lead_Transfer_Requests').insert({ _sheet_row: rowId(), requestId: 'TR-' + crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), leadId: id, leadName: lead.name, fromAgent: lead.agent, toAgent: dest.name, requesterEmail: u.email, destinationEmail: dest.email, requestedAt: now(), expiresAt: new Date(Date.now() + 48 * 3600_000).toISOString(), status: 'PENDING', requesterName: u.name, project: lead.property || '', decisionReason: String(body.reason || '').slice(0, 300) }));
     return { status: 'PENDING' };
+  },
+
+  // ---------- recruitment (people applying to become agents) ----------
+  async 'PUT /recruits/:id'({ u, p, body }) {
+    const id = decodeURIComponent(p[1]), isAdmin = u.role === 'Admin';
+    const cur = must(await db.from('crm_recruits').select('recruiter,recruiter_email,activities').eq('id', id).limit(1))?.[0];
+    if (cur && !isAdmin && cur.recruiter_email !== norm(u.email)) throw new HttpError(403, 'This recruit belongs to another agent.');
+    const row: Record<string, unknown> = fromRecruit(body);
+    if ((!cur || 'name' in row) && !row.name) throw new HttpError(400, 'Name is required.');
+    if (row.stage !== undefined && !RECRUIT_STAGES.includes(row.stage as string)) throw new HttpError(400, 'Unknown recruitment stage.');
+    // New recruits belong to whoever adds them. Only admins can pick someone else.
+    if (!cur) Object.assign(row, { id, recruiter: u.name.trim(), recruiter_email: norm(u.email) });
+    const to = String(body.recruiter || '').trim();
+    if (isAdmin && to && norm(to) !== norm(cur ? cur.recruiter : u.name)) {
+      const acc = norm(to) === norm(u.name) ? u : must(await db.from('Agent_Accounts').select('name,email').ilike('name', like(to) + '%').limit(20))?.find((a: any) => norm(a.name) === norm(to));
+      if (!acc) throw new HttpError(400, 'That agent was not found.');
+      Object.assign(row, { recruiter: acc.name.trim(), recruiter_email: norm(acc.email) });
+    }
+    if (body.activity && body.activity.text) {
+      row.last_activity_at = now();
+      row.activities = [{ id: crypto.randomUUID(), type: String(body.activity.type || 'Other').slice(0, 30), text: String(body.activity.text).slice(0, 300), at: now(), by: u.name.trim() }, ...(cur?.activities || [])].slice(0, 200);
+    }
+    if (!Object.keys(row).length) return { id };
+    must(cur ? await db.from('crm_recruits').update(row).eq('id', id) : await db.from('crm_recruits').insert(row));
+    return { id };
   },
 
   // ---------- calendar tasks ----------

@@ -60,7 +60,7 @@ Object.assign(DEMO_OPS, {
   loadSparky() { return typeof SPARKY !== 'undefined' ? SPARKY : []; },
   loadWorkspace() {
     const d = demoDb(), me = demoMe(d);
-    return { me, leads: IS_ADMIN ? d.leads.concat(d.orgLeads) : d.leads, unassigned: d.unassigned, unassignedCount: d.unassignedCount, tasks: d.tasks, cases: d.cases, posts: d.posts, convos: d.convos, pages: d.pages, emails: d.emails, replies: d.replies, agents: d.agents };
+    return { me, leads: IS_ADMIN ? d.leads.concat(d.orgLeads) : d.leads, unassigned: d.unassigned, unassignedCount: d.unassignedCount, tasks: d.tasks, cases: d.cases, posts: d.posts, convos: d.convos, pages: d.pages, emails: d.emails, replies: d.replies, agents: d.agents, recruits: d.recruits.filter(r => IS_ADMIN || r.recruiter === d.me.name) };
   },
   loadAdminData() { const d = demoDb(); return { agentsDir: d.agentsDir, admins: d.admins, reports: d.reports }; },
   saveLead({ body: lead }) {
@@ -80,6 +80,11 @@ Object.assign(DEMO_OPS, {
     store.write(d); return lead;
   },
   requestTransfer() { return { status: 'PENDING' }; },
+  saveRecruit({ id, body, activity }) {
+    const d = demoDb(), cur = d.recruits.find(r => r.id === id) || { activities: [] };
+    const r = { ...cur, ...body, id, activities: activity ? [activity, ...cur.activities] : cur.activities, lastActivityAt: activity ? activity.at : cur.lastActivityAt };
+    upsert(d.recruits, r, true); store.write(d); return r;
+  },
   saveTask: demoSave('tasks', false), deleteTask: demoDelete('tasks'),
   saveCase: demoSave('cases'),
   savePost: demoSave('posts'), deletePost: demoDelete('posts'),

@@ -30,6 +30,7 @@ window.CRM_CONFIG = {
     getLeadActivities:  ['GET',    '/leads/:id/activities'],
     claimLead:          ['POST',   '/leads/:id/claim'],
     requestTransfer:    ['POST',   '/leads/:id/transfer'],
+    saveRecruit:        ['PUT',    '/recruits/:id'],              // create, or change only the fields sent
     saveTask:           ['PUT',    '/tasks/:id'],
     deleteTask:         ['DELETE', '/tasks/:id'],
     saveCase:           ['PUT',    '/aftersales/:id'],

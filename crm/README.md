@@ -7,7 +7,7 @@ Demo logins: **agent / agent123** and **admin / admin123**. Data is saved in the
 
 | I want to change... | Edit |
 |---|---|
-| An **agent** feature (Dashboard, Leads, Aftersales, Calendar, Post, Inbox, Emails, Reports, My profile) | `js/agent/<feature>.js` and `css/agent.css` |
+| An **agent** feature (Dashboard, Leads, Recruitment, Aftersales, Calendar, Post, Inbox, Emails, Reports, My profile) | `js/agent/<feature>.js` and `css/agent.css` |
 | An **admin-only** feature (Agents, Admin Accounts, Technical Reports, Google Analytics, team performance) | `js/admin/<feature>.js` and `css/admin.css` |
 | Something every screen shares (layout, buttons, toasts, drawer, theme, search) | `js/core/*` and `css/base.css` |
 | Where data comes from (server address, endpoints, login) | `js/config.js` only |
@@ -54,6 +54,11 @@ Create `js/agent/mything.js` (or `js/admin/`), call `registerRoute({id, label, i
 - "Send" on an email saves it as `Scheduled`; your existing mail job must send it.
 - The login lockout counter lives in memory per function instance.
 - If a Google Sheets sync overwrites these tables, edits made here can be replaced. Confirm the sync direction.
+
+## Recruitment
+People applying to become agents live in their own table, `crm_recruits`, and never count as buyer leads or sales. They move through New Applicant > Contacted > Interview > Training > Onboarded (or Not Proceeding), shown on the Recruitment page and as a funnel on the dashboard. Agents see their own recruits; admins see all and can reassign them. Marking someone Onboarded does not create their login.
+
+Setup: run `backend-examples/supabase/migrations/crm_recruits.sql`, then redeploy `crm-api`. To rename a stage, change it in `js/core/constants.js`, `map.ts` and the table's `stage` check.
 
 ## Database & Storage (admin)
 Admin > **Database & Storage** shows how much of the live database is used and moves old records to a backup Google Spreadsheet.

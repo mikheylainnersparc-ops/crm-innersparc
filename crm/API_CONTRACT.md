@@ -27,6 +27,7 @@ Each operation below has a name (used in `js/config.js`), a REST route (editable
 | `getLeadActivities` | `GET /leads/:id/activities` | `id` | `[{id,type,text,at}]` |
 | `claimLead` | `POST /leads/:id/claim` | `id` | the lead, now assigned to the caller (error if already taken) |
 | `requestTransfer` | `POST /leads/:id/transfer` | `id`, body `{to, reason}` | anything |
+| `saveRecruit` | `PUT /recruits/:id` | changed recruit fields, optional `activity {type,text}`. Creates the recruit when the id is new | `{id}` |
 | `saveTask` / `deleteTask` | `PUT`/`DELETE /tasks/:id` | task | `{id}` |
 | `saveCase` | `PUT /aftersales/:id` | case | `{id}` |
 | `savePost` / `deletePost` | `PUT`/`DELETE /posts/:id` | post | `{id}` |
@@ -48,6 +49,7 @@ Each operation below has a name (used in `js/config.js`), a REST route (editable
              followUpDate, notes, lastActivityAt, awaitingReply, activities:[] } ],
   unassigned: [lead], unassignedCount: 0,
   tasks:  [ { id, type, leadId, title, date, time, priority, done } ],
+  recruits: [ { id, name, phone, email, area, experience, source, stage, recruiter, followUpDate, notes, createdAt, lastActivityAt, activities:[] } ],
   cases:  [...], posts: [...],
   convos: [ { id, pageId, name, channel:'Messenger', leadId, unread, profileLink, messages:[{id,from:'me'|'them',text,at,attachments?}] } ],
   pages:  [ { id, name } ],           // Facebook Pages the user can reply as
